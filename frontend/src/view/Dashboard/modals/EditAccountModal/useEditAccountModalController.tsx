@@ -44,6 +44,7 @@ export function useEditAccountModalController() {
   });
 
   const [isExtractFiltersModalOpen, setIsExtractFiltersModalOpen] = useState(false);
+  const [isImportExtractModalOpen, setIsImportExtractModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const queryClient = useQueryClient();
@@ -96,6 +97,14 @@ export function useEditAccountModalController() {
     setIsExtractFiltersModalOpen(false);
   }
 
+  function handleOpenImportExtractModal() {
+    setIsImportExtractModalOpen(true);
+  }
+
+  function handleCloseImportExtractModal() {
+    setIsImportExtractModalOpen(false);
+  }
+
   async function handleDeleteAccount() {
     try {
       await removeAccount(accountBeingEdited!.id);
@@ -125,6 +134,9 @@ export function useEditAccountModalController() {
     isExtractFiltersModalOpen,
     handleOpenExtractFiltersModal,
     handleCloseExtractFiltersModal,
+    isImportExtractModalOpen,
+    handleOpenImportExtractModal,
+    handleCloseImportExtractModal,
     handleDeleteAccount,
     isPendingDelete,
   };
