@@ -10,6 +10,7 @@ import { ConfirmDeleteModal } from "../../../components/ConfirmDeleteModal";
 import { OptionsMenu } from "./OptionsMenu";
 import { useTransactionsController } from "../../components/Transactions/useTransactionsController";
 import { ExtractFiltersModal } from "../../components/Accounts/ExtractFiltersModal";
+import { ImportExtractModal } from "../../components/Accounts/ImportExtractModal";
 
 export function EditAccountModal() {
   const {
@@ -28,6 +29,9 @@ export function EditAccountModal() {
     isExtractFiltersModalOpen,
     handleCloseExtractFiltersModal,
     handleOpenExtractFiltersModal,
+    isImportExtractModalOpen,
+    handleCloseImportExtractModal,
+    handleOpenImportExtractModal,
   } = useEditAccountModalController();
 
   const { handleGenerateExtract } = useTransactionsController();
@@ -54,6 +58,15 @@ export function EditAccountModal() {
     );
   }
 
+  if (isImportExtractModalOpen) {
+    return (
+      <ImportExtractModal
+        open={isImportExtractModalOpen}
+        onClose={handleCloseImportExtractModal}
+      />
+    );
+  }
+
   return (
     <Modal
       title="Editar Conta"
@@ -63,6 +76,7 @@ export function EditAccountModal() {
         <OptionsMenu
           onOpenDeleteModal={handleOpenDeleteModal}
           onOpenExtractFiltersModal={handleOpenExtractFiltersModal}
+          onOpenImportExtractModal={handleOpenImportExtractModal}
         />
       }
     >

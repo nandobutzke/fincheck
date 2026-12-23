@@ -1,4 +1,3 @@
-
 import { PlusIcon } from "@radix-ui/react-icons";
 import { DropdownMenu } from "../../../components/DropdownMenu";
 import { CategoryIcon } from "../../../components/icons/categories/CategoryIcon";
@@ -6,15 +5,17 @@ import { BankAccountIcon } from "../../../components/icons/BankAccountIcon";
 import { useDashboard } from "../DasboardContext/useDashboard";
 import { TransactionType } from "../../../../enums/TransactionType";
 
+const roundButtonClass = "flex h-12 w-12 items-center justify-center rounded-full bg-teal-900 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-900";
+
 export function Fab() {
   const { openNewAccountModal, openNewTransactionModal } = useDashboard();
 
   return (
-    <div className="fixed right-4 bottom-4">
+    <div className="fixed bottom-4 right-4 z-30">
       <DropdownMenu.Root>
         <DropdownMenu.Trigger>
-          <button className="bg-teal-900 w-12 h-12 rounded-full flex items-center justify-center text-white">
-            <PlusIcon />
+          <button type="button" aria-label="Adicionar" className={roundButtonClass}>
+            <PlusIcon aria-hidden="true" />
           </button>
         </DropdownMenu.Trigger>
 
