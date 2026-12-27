@@ -7,17 +7,25 @@ import { useExtract } from "../../../../app/hooks/useExtract";
 import { TransactionType } from "../../../../enums/TransactionType";
 
 export function useTransactionsController() {
-  const { areValuesVisible } = useDashboard();
+  const { areValuesVisible, transactionsMonth, transactionsYear, showTransactionsPeriod } = useDashboard();
 
   const [isFiltersModalOpen, setIsFiltersModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(true);
   const [transactionBeingEdited, setTransactionBeingEdited] = useState<null | Transaction>(null)
   const [filters, setFilters] = useState<TransactionsFilters>({
-    month: new Date().getMonth(),
-    year: new Date().getFullYear()
+    month: transactionsMonth,
+    year: transactionsYear
   });
 
   const { transactions, isLoading, isInitialLoading, refetchTransactions } = useTransactions(filters);
+
+  useEffect(() => {
+    setFilters((prevState) => ({
+      ...prevState,
+      month: transactionsMonth,
+      year: transactionsYear,
+    }));
+  }, [transactionsMonth, transactionsYear]);
 
   useEffect(() => {
     refetchTransactions();
@@ -37,6 +45,16 @@ export function useTransactionsController() {
     return (value: TransactionsFilters[TFilter]) => {
       if (value === filters[filter]) return;
 
+      if (filter === 'month') {
+        showTransactionsPeriod(value as number, filters.year);
+        return;
+      }
+
+      if (filter === 'year') {
+        showTransactionsPeriod(filters.month, value as number);
+        return;
+      }
+
       setFilters(prevState => ({
         ...prevState,
         [filter]: value
@@ -55,7 +73,6 @@ export function useTransactionsController() {
     console.log({ bankAccountId, year, month, type })
 
     handleChangeFilters('year')(year);
-    handleChangeFilters('month')(month);
     handleChangeFilters('bankAccountId')(bankAccountId);
     handleChangeFilters('type')(type);
     setIsFiltersModalOpen(false);

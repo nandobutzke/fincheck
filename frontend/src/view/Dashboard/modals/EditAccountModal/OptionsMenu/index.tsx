@@ -19,7 +19,7 @@ export function OptionsMenu({ onOpenDeleteModal, onOpenExtractFiltersModal, onOp
       </DropdownMenu.Trigger>
 
       <DropdownMenu.Content>
-        <DropdownMenu.Item className="gap-2 flex items-center justify-center" onSelect={onOpenExtractFiltersModal}>
+        <DropdownMenu.Item className="gap-2" onSelect={onOpenExtractFiltersModal}>
           <div className="w-[42px] h-[42px] bg-gray-50 rounded-full flex items-center justify-center">
             <ReaderIcon className="w-6 h-6" />
           </div>

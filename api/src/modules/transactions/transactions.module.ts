@@ -11,6 +11,7 @@ import { PdfService } from "./services/pdf.service";
 @Module({
   imports: [BankAccountsModule, CategoriesModule],
   controllers: [TransactionsController],
-  providers: [TransactionsService, ValidateTransactionOwnershipService, BankAccountsService, CategoriesService, PdfService]
+  providers: [TransactionsService, ValidateTransactionOwnershipService, BankAccountsService, CategoriesService, PdfService],
+  exports: [TransactionsService],
 })
 export class TransactionsModule {}
