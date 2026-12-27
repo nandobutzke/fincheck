@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import { FilterIcon } from "../../../components/icons/FilterIcon";
 import { Swiper, SwiperSlide } from "swiper/react";
+import type { Swiper as SwiperClass } from "swiper";
 import { MONTHS } from "../../../../app/config/constants";
 import { SliderOption } from "./SliderOption";
 import { SliderNavigation } from "./SliderNavigation";
@@ -32,8 +34,21 @@ export function Transactions() {
     handleOpenEditModal,
     transactionBeingEdited,
   } = useTransactionsController();
+  const swiperRef = useRef<SwiperClass | null>(null);
+  const [isSwiperReady, setIsSwiperReady] = useState(false);
 
   const hasTransactions = transactions.length > 0;
+
+  useEffect(() => {
+    const swiper = swiperRef.current;
+    if (!isSwiperReady || !swiper || swiper.destroyed || !swiper.initialized) {
+      return;
+    }
+
+    if (swiper.activeIndex !== filters.month) {
+      swiper.slideTo(filters.month);
+    }
+  }, [filters.month, isSwiperReady]);
 
   return (
     <div className="bg-gray-100 rounded-2xl w-full h-full p-10 flex flex-col">
@@ -66,9 +81,20 @@ export function Transactions() {
                 slidesPerView={3}
                 centeredSlides
                 initialSlide={filters.month}
-                onSlideChange={swiper => {
-                  if (swiper.realIndex === filters.month) return;
-                  // handleChangeFilters('month')(swiper.realIndex)
+                onSwiper={(instance) => {
+                  swiperRef.current = instance;
+                }}
+                onInit={(instance) => {
+                  swiperRef.current = instance;
+                  setIsSwiperReady(true);
+                }}
+                onDestroy={() => {
+                  swiperRef.current = null;
+                  setIsSwiperReady(false);
+                }}
+                onSlideChange={swiperInstance => {
+                  if (swiperInstance.realIndex === filters.month) return;
+                  handleChangeFilters('month')(swiperInstance.realIndex);
                 }}
               >
                 <SliderNavigation />

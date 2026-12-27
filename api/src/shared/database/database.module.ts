@@ -14,6 +14,6 @@ import { TransactionsRepository } from './repositories/transactions.repository';
     BankAccountsRepository,
     TransactionsRepository
   ],
-  exports: [UsersRepository, CategoriesRepository, BankAccountsRepository, TransactionsRepository]
+  exports: [PrismaService, UsersRepository, CategoriesRepository, BankAccountsRepository, TransactionsRepository]
 })
 export class DatabaseModule {}

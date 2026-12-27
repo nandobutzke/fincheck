@@ -15,7 +15,10 @@ interface DashboardContextValue {
   openNewTransactionModal(type: TransactionType.INCOME | TransactionType.EXPENSE): void;
   closeNewTransactionModal(): void;
   isEditAccountModalOpen: boolean;
-  accountBeingEdited: BankAccount | null
+  accountBeingEdited: BankAccount | null;
+  transactionsMonth: number;
+  transactionsYear: number;
+  showTransactionsPeriod(month: number, year: number): void;
 }
 
 export const DashboardContext = createContext({} as DashboardContextValue);
@@ -27,6 +30,8 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
   const [isNewTransactionModalOpen, setIsNewTransactionModalOpen] = useState(false);
   const [newTransactionType, setNewTransactionType] = useState<TransactionType.INCOME | TransactionType.EXPENSE | null>(null);
   const [accountBeingEdited, setAccountBeingEdited] = useState<BankAccount | null>(null);
+  const [transactionsMonth, setTransactionsMonth] = useState(new Date().getMonth());
+  const [transactionsYear, setTransactionsYear] = useState(new Date().getFullYear());
 
   const toggleValuesVisibility = useCallback(() => {
     setAreValuesVisible((prevState) => !prevState)
@@ -60,6 +65,11 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     setIsNewTransactionModalOpen(false);
   }, []);
 
+  const showTransactionsPeriod = useCallback((month: number, year: number) => {
+    setTransactionsMonth(month);
+    setTransactionsYear(year);
+  }, []);
+
   return (
     <DashboardContext.Provider value={{
         areValuesVisible,
@@ -74,7 +84,10 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
         isEditAccountModalOpen,
         accountBeingEdited,
         openEditAccountModal,
-        closeEditAccountModal
+        closeEditAccountModal,
+        transactionsMonth,
+        transactionsYear,
+        showTransactionsPeriod,
       }}
     >
       {children}

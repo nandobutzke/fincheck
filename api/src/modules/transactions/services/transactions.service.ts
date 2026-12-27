@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateTransactionDto } from '../dto/create-transaction.dto';
 import { UpdateTransactionDto } from '../dto/update-transaction.dto';
 import { TransactionsRepository } from 'src/shared/database/repositories/transactions.repository';
@@ -8,6 +8,7 @@ import { ValidateTransactionOwnershipService } from '../services/validate-transa
 import { TransactionType } from "../entities/Transaction";
 import { BankAccountsRepository } from "src/shared/database/repositories/bankAccounts.repository";
 import { CategoriesRepository } from "src/shared/database/repositories/categories.repository";
+import { PrismaService } from 'src/shared/database/prisma.service';
 
 @Injectable()
 export class TransactionsService {
@@ -17,7 +18,8 @@ export class TransactionsService {
     private readonly categoriesRepo: CategoriesRepository,
     private readonly validateBankAccountOwnershipService: ValidateBankAccountOwnershipService,
     private readonly validateCategoryOwnershipService: ValidateCategoryOwnershipService,
-    private readonly validateTransactionOwnershipService: ValidateTransactionOwnershipService
+    private readonly validateTransactionOwnershipService: ValidateTransactionOwnershipService,
+    private readonly prismaService: PrismaService,
   ) {}
 
   async create(userId: string, createTransactionDto: CreateTransactionDto) {
@@ -46,6 +48,68 @@ export class TransactionsService {
         date,
         type
       }
+    });
+  }
+
+  async createMany(
+    userId: string,
+    bankAccountId: string,
+    transactions: Array<{
+      categoryId: string;
+      name: string;
+      value: number;
+      date: string;
+      type: TransactionType;
+    }>,
+  ) {
+    await this.validateBankAccountOwnershipService.validate(userId, bankAccountId);
+
+    const categoryIds = [...new Set(transactions.map((transaction) => transaction.categoryId))];
+    await Promise.all(
+      categoryIds.map((categoryId) =>
+        this.validateCategoryOwnershipService.validate(userId, categoryId),
+      ),
+    );
+
+    return this.prismaService.$transaction(async (tx) => {
+      const created = [];
+
+      for (const transaction of transactions) {
+        created.push(
+          await tx.transaction.create({
+            data: {
+              userId,
+              bankAccountId,
+              categoryId: transaction.categoryId,
+              name: transaction.name,
+              value: transaction.value,
+              date: transaction.date,
+              type: transaction.type,
+            },
+          }),
+        );
+      }
+
+      const bankAccount = await tx.bankAccount.findFirst({
+        where: { id: bankAccountId },
+      });
+
+      if (!bankAccount) {
+        throw new NotFoundException('Bank account not found.');
+      }
+
+      const adjustment = transactions.reduce((total, transaction) => {
+        return transaction.type === TransactionType.EXPENSE
+          ? total - transaction.value
+          : total + transaction.value;
+      }, 0);
+
+      await tx.bankAccount.update({
+        where: { id: bankAccountId },
+        data: { balance: bankAccount.balance + adjustment },
+      });
+
+      return created;
     });
   }
 

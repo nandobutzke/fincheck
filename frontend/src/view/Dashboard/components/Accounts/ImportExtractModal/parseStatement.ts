@@ -1,23 +1,23 @@
 export interface StatementRow {
+  id: string;
   date: string;
   description: string;
   amount: number;
+  type: 'INCOME' | 'EXPENSE';
 }
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const ACCEPTED_EXTENSIONS = ['ofx', 'csv', 'pdf'] as const;
 
-export type StatementKind = typeof ACCEPTED_EXTENSIONS[number];
-
-export function statementKind(fileName: string): StatementKind | null {
-  const extension = fileName.split('.').pop()?.toLowerCase();
-  if (extension === 'ofx' || extension === 'csv' || extension === 'pdf') return extension;
+export function statementFileKind(file: File): 'csv' | 'pdf' | null {
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  if (extension === 'csv' || file.type === 'text/csv') return 'csv';
+  if (extension === 'pdf' || file.type === 'application/pdf') return 'pdf';
   return null;
 }
 
 export function statementFileError(file: File): string | null {
-  if (!statementKind(file.name)) {
-    return 'Use um extrato em OFX, CSV ou PDF.';
+  if (!statementFileKind(file)) {
+    return 'Use o extrato da conta Nubank em CSV ou PDF.';
   }
   if (file.size === 0) {
     return 'O arquivo está vazio.';
@@ -31,33 +31,17 @@ export function statementFileError(file: File): string | null {
 function formatStatementDate(value: string) {
   const trimmed = value.trim();
   if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) return trimmed;
-
-  const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
-
-  const digits = trimmed.replace(/\D/g, '');
-  if (/^(19|20)\d{6}/.test(digits)) {
-    return `${digits.slice(6, 8)}/${digits.slice(4, 6)}/${digits.slice(0, 4)}`;
-  }
-
   return trimmed;
 }
 
 function parseAmount(value: string) {
-  const trimmed = value.trim().replace(/\s/g, '');
-  if (!trimmed) return null;
-
-  const negative = trimmed.startsWith('-') || trimmed.startsWith('(');
-  const normalized = trimmed
-    .replace(/[R$\s()-]/g, '')
-    .replace(/\.(?=\d{3}(?:\D|$))/g, '')
-    .replace(',', '.');
+  const normalized = value.trim().replace(/\s/g, '').replace(',', '.');
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) return null;
   const amount = Number(normalized);
-  if (!Number.isFinite(amount)) return null;
-  return negative ? -Math.abs(amount) : amount;
+  return Number.isFinite(amount) ? amount : null;
 }
 
-function splitCsvLine(line: string, delimiter: string) {
+function splitCsvLine(line: string) {
   const cells: string[] = [];
   let current = '';
   let quoted = false;
@@ -71,7 +55,7 @@ function splitCsvLine(line: string, delimiter: string) {
       } else {
         quoted = !quoted;
       }
-    } else if (char === delimiter && !quoted) {
+    } else if (char === ',' && !quoted) {
       cells.push(current.trim());
       current = '';
     } else {
@@ -83,10 +67,6 @@ function splitCsvLine(line: string, delimiter: string) {
   return cells;
 }
 
-function headerIndex(headers: string[], names: string[]) {
-  return headers.findIndex((header) => names.includes(header));
-}
-
 function normalizeHeader(value: string) {
   return value
     .trim()
@@ -95,7 +75,7 @@ function normalizeHeader(value: string) {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-export function parseCsvStatement(text: string): StatementRow[] {
+export function parseNubankCsvStatement(text: string): StatementRow[] {
   const lines = text
     .replace(/^\uFEFF/, '')
     .split(/\r?\n/)
@@ -104,45 +84,29 @@ export function parseCsvStatement(text: string): StatementRow[] {
 
   if (lines.length === 0) return [];
 
-  const delimiter = (lines[0]?.match(/;/g)?.length ?? 0) >= (lines[0]?.match(/,/g)?.length ?? 0) ? ';' : ',';
-  const firstCells = splitCsvLine(lines[0] ?? '', delimiter).map(normalizeHeader);
-  const dateIndex = headerIndex(firstCells, ['data', 'date', 'dtposted']);
-  const descriptionIndex = headerIndex(firstCells, ['descricao', 'description', 'historico', 'memo', 'nome', 'name']);
-  const amountIndex = headerIndex(firstCells, ['valor', 'amount', 'trnamt']);
-  const hasHeader = dateIndex >= 0 && amountIndex >= 0;
-  const rows = hasHeader ? lines.slice(1) : lines;
+  const headers = splitCsvLine(lines[0] ?? '').map(normalizeHeader);
+  const dateIndex = headers.indexOf('data');
+  const amountIndex = headers.indexOf('valor');
+  const descriptionIndex = headers.indexOf('descricao');
+  const idIndex = headers.indexOf('identificador');
 
-  return rows.flatMap((line) => {
-    const cells = splitCsvLine(line, delimiter);
-    const date = cells[hasHeader ? dateIndex : 0] ?? '';
-    const description = cells[hasHeader ? (descriptionIndex >= 0 ? descriptionIndex : 1) : 1] ?? '';
-    const amountCell = cells[hasHeader ? amountIndex : 2] ?? '';
-    const amount = parseAmount(amountCell);
+  if (dateIndex < 0 || amountIndex < 0 || descriptionIndex < 0 || idIndex < 0) {
+    return [];
+  }
+
+  return lines.slice(1).flatMap((line, index) => {
+    const cells = splitCsvLine(line);
+    const date = cells[dateIndex] ?? '';
+    const description = cells[descriptionIndex] ?? '';
+    const amount = parseAmount(cells[amountIndex] ?? '');
+    const id = cells[idIndex] ?? '';
     if (!date || amount === null) return [];
     return [{
+      id: `${id || `${date}-${description}-${amount}`}-${index}`,
       date: formatStatementDate(date),
       description: description || 'Lançamento',
       amount,
-    }];
-  });
-}
-
-function ofxValue(block: string, tag: string) {
-  const match = block.match(new RegExp(`<${tag}>([^<\\r\\n]*)`, 'i'));
-  return match?.[1]?.trim() ?? '';
-}
-
-export function parseOfxStatement(text: string): StatementRow[] {
-  const blocks = text.split(/<STMTTRN>/i).slice(1);
-  return blocks.flatMap((block) => {
-    const date = ofxValue(block, 'DTPOSTED');
-    const amount = parseAmount(ofxValue(block, 'TRNAMT'));
-    const description = ofxValue(block, 'MEMO') || ofxValue(block, 'NAME') || 'Lançamento';
-    if (!date || amount === null) return [];
-    return [{
-      date: formatStatementDate(date),
-      description,
-      amount,
+      type: amount < 0 ? 'EXPENSE' : 'INCOME',
     }];
   });
 }
