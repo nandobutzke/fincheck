@@ -6,6 +6,7 @@ import { Button } from '../../../../components/Button';
 import { Select } from '../../../../components/Select';
 import { formatCurrency } from '../../../../../utils/formatCurrency';
 import cn from '../../../../../utils/cn';
+import { useDashboard } from '../../DasboardContext/useDashboard';
 import { useImportExtractModalController } from './useImportExtractModalController';
 
 const PREVIEW_LIMIT = 6;
@@ -42,6 +43,7 @@ export function ImportExtractModal({ open, onClose }: ImportExtractModalProps) {
     readFile,
     handleImport,
   } = useImportExtractModalController(onClose);
+  const { areValuesVisible } = useDashboard();
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const nextFile = event.target.files?.[0];
@@ -183,6 +185,7 @@ export function ImportExtractModal({ open, onClose }: ImportExtractModalProps) {
                 </div>
                 <span className={cn(
                   'shrink-0 text-sm font-medium tracking-[-0.5px]',
+                  !areValuesVisible && 'blur-sm',
                   row.type === 'EXPENSE' ? 'text-red-900' : 'text-teal-900',
                 )}
                 >

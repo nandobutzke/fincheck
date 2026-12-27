@@ -4,6 +4,7 @@ import { CrossCircledIcon, PaperPlaneIcon } from '@radix-ui/react-icons';
 import { Button } from '../../../../components/Button';
 import { SparklesIcon } from '../../../../components/icons/SparklesIcon';
 import { GradientBorder } from '../GradientBorder';
+import { useDashboard } from '../../DasboardContext/useDashboard';
 import cn from '../../../../../utils/cn';
 import type { AssistantThreadItem, ErrorThreadItem, ThreadItem } from './types';
 import { createMockReply, isAbortError, replyErrorMessage, revealReplyText } from './mockReplies';
@@ -78,11 +79,12 @@ interface ThreadItemViewProps {
   item: ThreadItem;
   retryDomId: string;
   retryDisabled: boolean;
+  areValuesVisible: boolean;
   onRetry: (item: ErrorThreadItem) => void;
 }
 
 function ThreadItemView({
-  item, retryDomId, retryDisabled, onRetry,
+  item, retryDomId, retryDisabled, areValuesVisible, onRetry,
 }: ThreadItemViewProps) {
   if (item.kind === 'error') {
     return (
@@ -119,7 +121,10 @@ function ThreadItemView({
           <p
             aria-busy={streaming || undefined}
             aria-hidden={streaming || undefined}
-            className="mt-1 w-fit min-w-0 max-w-full whitespace-pre-wrap rounded-2xl bg-white px-4 py-3 text-sm tracking-[-0.5px] text-gray-800 [overflow-wrap:anywhere]"
+            className={cn(
+              'mt-1 w-fit min-w-0 max-w-full whitespace-pre-wrap rounded-2xl bg-white px-4 py-3 text-sm tracking-[-0.5px] text-gray-800 [overflow-wrap:anywhere]',
+              !areValuesVisible && 'blur-md select-none',
+            )}
           >
             {item.text}
           </p>
@@ -177,6 +182,8 @@ export function FinanceChatThread({
   const mountedRef = useRef(true);
   const focusTargetRef = useRef<string | null>(null);
   const runReplyRef = useRef<(text: string, errorItemId?: string) => Promise<void>>(async () => undefined);
+  const { areValuesVisible } = useDashboard();
+  const areValuesVisibleRef = useRef(areValuesVisible);
 
   const openingText = seed.trim();
   const [items, setItems] = useState<ThreadItem[]>(() => (
@@ -194,6 +201,10 @@ export function FinanceChatThread({
     setDraft(seed.trim() ? '' : seed);
     setFieldError(undefined);
   }
+
+  useEffect(() => {
+    areValuesVisibleRef.current = areValuesVisible;
+  }, [areValuesVisible]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -243,7 +254,11 @@ export function FinanceChatThread({
 
       if (!mountedRef.current || controller.signal.aborted) return;
       setItems((current) => upsertAssistant(current, assistantId, reply, false));
-      setReplyAnnouncement(reply);
+      setReplyAnnouncement(
+        areValuesVisibleRef.current
+          ? reply
+          : 'Finny respondeu. Os valores estão ocultos.',
+      );
       focusTargetRef.current = fieldId;
     } catch (error) {
       if (!mountedRef.current || controller.signal.aborted || isAbortError(error)) return;
@@ -345,24 +360,32 @@ export function FinanceChatThread({
         {items.length === 0 && !isThinking ? (
           <EmptyThread onUseExample={handleUseExample} />
         ) : (
-          <ol className="flex flex-col gap-3 px-4 py-4">
-            {items.map((item) => (
-              <ThreadItemView
-                key={item.id}
-                item={item}
-                retryDomId={retryElementId(uid, item.id)}
-                retryDisabled={isPending}
-                onRetry={handleRetry}
-              />
-            ))}
-            {isThinking && (
-              <li aria-hidden="true" className="flex min-w-0 items-start gap-3">
-                <p className="w-fit min-w-0 max-w-[calc(100%-3.5rem)] rounded-2xl bg-white px-4 py-3 text-sm tracking-[-0.5px] text-gray-600">
-                  Finny está pensando…
-                </p>
-              </li>
+          <>
+            {!areValuesVisible && items.some((item) => item.kind === 'assistant') && (
+              <p className="px-4 pt-4 text-xs tracking-[-0.5px] text-gray-600">
+                Os valores estão ocultos.
+              </p>
             )}
-          </ol>
+            <ol className="flex flex-col gap-3 px-4 py-4">
+              {items.map((item) => (
+                <ThreadItemView
+                  key={item.id}
+                  item={item}
+                  retryDomId={retryElementId(uid, item.id)}
+                  retryDisabled={isPending}
+                  areValuesVisible={areValuesVisible}
+                  onRetry={handleRetry}
+                />
+              ))}
+              {isThinking && (
+                <li aria-hidden="true" className="flex min-w-0 items-start gap-3">
+                  <p className="w-fit min-w-0 max-w-[calc(100%-3.5rem)] rounded-2xl bg-white px-4 py-3 text-sm tracking-[-0.5px] text-gray-600">
+                    Finny está pensando…
+                  </p>
+                </li>
+              )}
+            </ol>
+          </>
         )}
       </div>
 
