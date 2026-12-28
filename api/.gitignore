@@ -1,6 +1,8 @@
 # compiled output
 /dist
 /node_modules
+/graphify-out
+../graphify-out
 
 # Logs
 logs
